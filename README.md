@@ -36,47 +36,6 @@ GBLLM is a guidance-based framework for high-level source code optimization. It 
 At its core, GBLLM operationalizes dual guidance in functionality and efficiency through three components: Functional Semantic Guidance (natural-language functional summaries and I/O descriptions), Algorithmic Semantic Retrieval and Efficiency Guidance (using compact Effi-CFG representations as candidate structural guidance), and a Dynamic Iterative Optimization Mechanism that builds “slow–medium–fast” performance trajectories to set quantitative targets per iteration.
 
 
-## Extended Ablation Results
-
-We conducted an additional ablation study using **DeepSeek-V4.1-Flash** on the same 62 tasks sampled from PIE-Python with a step size of 10. All variants used the same initialization, maximum generation budget, stopping rule, and evaluation protocol, and ran for at most three iterations. The final OPT and SP values of every ablated variant are lower than those of the full method, providing complementary evidence for the role of each component in the complete pipeline. These findings are limited to this model and task subset.
-
-CSV data: [DeepSeek-V4.1-Flash Ablation Results](https://drive.google.com/drive/folders/1yJV1ZeHO9pPOC4yLDoTFWYggZvz5naIN?usp=sharing)
-
-| **Method** | **OPT Top-1** | **OPT Top-3** | **OPT Top-5** | **SP Top-1** | **SP Top-3** | **SP Top-5** |
-|------------|--------------:|--------------:|--------------:|-------------:|-------------:|-------------:|
-| Full GBLLM | 62.90 | 67.74 | 67.74 | 319.50 | 348.97 | 349.90 |
-| w/o NL Guidance | 61.29 | 64.52 | 64.52 | 312.82 | 323.85 | 325.94 |
-| w/o I/O Guidance | 58.06 | 62.90 | 62.90 | 306.39 | 321.10 | 321.44 |
-| w/o Effi-CFG Guidance | 56.45 | 59.68 | 62.90 | 283.73 | 325.03 | 332.90 |
-| Replace Effi-CFG with CFG | 58.06 | 61.29 | 62.90 | 294.87 | 311.24 | 331.37 |
-| w/o Quantitative Target | 54.84 | 58.06 | 58.06 | 296.84 | 312.74 | 314.27 |
-| w/o Trajectory Guidance | 59.68 | 62.90 | 62.90 | 313.53 | 326.73 | 328.44 |
-| Random Effi-CFG | 56.45 | 62.90 | 64.52 | 309.60 | 331.66 | 336.65 |
-| w/o All Components | 56.45 | 59.68 | 59.68 | 297.74 | 315.19 | 316.18 |
-
-
-## Budget Fairness and Cost
-
-We additionally compared COT, SBLLM, and GBLLM using **DeepSeek-V4.1-Flash** on the same 62 tasks sampled from PIE-Python with a step size of 10. All methods used the same public-test filtering, private-test evaluation, and Top-k calculation rules. The API-call counts include initialization and failed retries; the GBLLM count also includes functional-description generation.
-
-| **Method** | **Average API Calls per Task** | **Estimated Input + Output Tokens per Task** |
-|------------|-------------------------------:|---------------------------------------------:|
-| COT | 21.00 | ~26K |
-| SBLLM | 21.13 | ~52K |
-| GBLLM | 19.55 | ~26K |
-
-| **Method** | **OPT Top-1** | **OPT Top-3** | **OPT Top-5** | **SP Top-1** | **SP Top-3** | **SP Top-5** |
-|------------|--------------:|--------------:|--------------:|-------------:|-------------:|-------------:|
-| COT | 61.29 | 64.52 | 64.52 | 310.42 | 327.65 | 328.81 |
-| SBLLM | 53.23 | 58.06 | 59.68 | 314.18 | 320.61 | 324.35 |
-| GBLLM | 62.90 | 67.74 | 67.74 | 319.50 | 348.97 | 349.90 |
-
-GBLLM achieves higher metrics than COT under a similar total token budget. Compared with SBLLM, GBLLM uses approximately half as many tokens while still achieving higher metrics. These results provide complementary evidence about GBLLM's cost-effectiveness and indicate that its advantage cannot be explained solely by a larger generation budget. The conclusion is limited to this task subset and to API-call and token costs; it does not cover end-to-end latency.
-
-Full Top-k results, the sampled-task list, and measurement details are available in the [Budget Fairness and Cost CSV Data](https://drive.google.com/drive/folders/1hXiJwMy-e7ekrBIuzGUoH_lMUpm7Zbfy?usp=sharing).
-
-The existing generation entry points used for this comparison are `baselines/SBLLM/Single-Round/cot.sh` (COT), `baselines/SBLLM/sbllm/run.sh` (SBLLM), and `GBLLM_RQ1/Generate_Code.sh` (GBLLM).
-
 
 
 ## Dependencies
