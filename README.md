@@ -1,14 +1,3 @@
-## Rebuttal Supplement: Effi-CFG Clarification
-
-The rebuttal submission form did not render two mathematical expressions correctly. We therefore reproduce the corresponding Q3 response below, with the two expressions rendered as GitHub-supported mathematical notation; the remaining content is unchanged.
-
-**Q3-Reviewers-B-C: What_is_Effi-CFG's_contribution_mechanism? How_can_Effi-CFG_support_the_claims_of_retrieval_reliability_and_generalizability_across_programs? What_happens_if_a_randomly_selected_Effi-CFG_is_supplied_instead_of_the_retrieved_one?**
-
-**Answer:** The design motivation behind Effi-CFG is to provide compact control_structures and library_call cues, enabling the generative model to reference optimized structures (along with functional_descriptions, public tests, etc.) when performing refactoring. Effi-CFG preserves not only loop_types but also complete loop_headers and control-flow relationships, thereby capturing iteration_ranges, termination_conditions, explicit step_sizes, and the sequential and nested relationships between loops. For instance, assuming constant-time loop bodies, an outer loop executing n times with a nested inner_loop executing n or $\log n$ times provides clues to distinguish between quadratic and $n\log n$ complexities. This information, combined with preserved library_calls, offers structural guidance for optimization, though it does not guarantee a definitive determination or distinction of all algorithmic complexities. For graphs derived from different problems, the model utilizes these structural_clues alongside source_code, functional_descriptions, and sample I/O, with candidates subsequently undergoing execution-based verification. The graphs serve as structural references rather than ready-to-use solutions.
-
-We clarify that during retrieval, CodeBLEU compares the normalized input "slow-code" with "slow-code" entries in the knowledge base, and retrieves the corresponding high-efficiency Effi-CFG for the matching entry. Note that the retrieval_score is not based on the graph. In the supplementary full-pipeline ablation using the Q6 settings, Top-5-SP was 349.90% for the full method, 332.90% without efficiency_guidance, 331.37% with a conventional CFG, and 336.65% with a randomly selected Effi-CFG, supporting the utility of both the representation and similarity-based selection in this setting.
-
----
 
 # Dual Guidance for LLM-based Code Optimization
 
