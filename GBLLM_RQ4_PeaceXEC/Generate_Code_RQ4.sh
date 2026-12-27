@@ -3,6 +3,8 @@
 # [Model] Specifies the Large Language Model (LLM) to be used.
 # Options: 
 #   - DeepSeekV32: DeepSeek-V3.2-Exp (Core Index: 519)
+#   - DeepSeekV41Flash: DeepSeek-V4.1-Flash / deepseek-flash (Core Index: 529)
+#   - DeepSeekV32Official: DeepSeek-V3.2 / deepseek-chat (Core Index: 539)
 #   - CodeLlama13B: CodeLlama-13b-Instruct-hf (Core Index: 101)
 #   - CodeLlama34B: CodeLlama-34b-Instruct-hf (Core Index: 110)
 #   - GPT3: gpt-3.5-turbo-0125 (Core Index: 319)
@@ -25,7 +27,7 @@ Num_threads=1
 Output_Prompt=False
 
 # [Core_Number] Unique identifier mapped to the selected Model.
-# 101: CodeLlama13B | 110: CodeLlama34B | 239: Gemini | 319: GPT3 | 519: DeepSeekV32
+# 101: CodeLlama13B | 110: CodeLlama34B | 239: Gemini | 319: GPT3 | 519: DeepSeekV32 | 529: DeepSeekV41Flash | 539: DeepSeekV32Official
 Core_Number=519
 
 

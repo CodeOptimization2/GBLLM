@@ -1,0 +1,918 @@
+# 1 (import package) [short]
+#include <algorithm>
+#include <array>
+#include <limits.h>
+#include <map>
+#include <set>
+#include <string.h>
+#include <vector>
+using namespace std;
+# 2 (function definition)
+int input() {
+  # 3 (if branch)
+  if (scanf("%d", &n) < 0)
+    # 4
+    return 0;
+  # 5 (for loop)
+  for (int i = 0; i < n; i++)
+    # 6 (for loop within loop)
+    for (int j = 0; j < 4; j++)
+      # 7
+      scanf("%hd", &a[i][j]);
+  # 8
+  return 1;
+}
+# 9 (function definition)
+void init() {}
+# 10 (function definition)
+tile rotate(const tile &x, int k = 1) {
+  # 11
+  ;
+  # 12 (for loop)
+  for (int i = 0; i < 4; i++)
+    # 13
+    ;
+  # 14
+  return y;
+}
+# 15 (function definition)
+tile normalize(const tile &x) {
+  # 16
+  ;
+  # 17 (for loop)
+  for (int i = 1; i < 4; i++) {
+    # 18 (custom function call) [rotate]
+    ;
+    # 19 (if branch)
+    if (y < z)
+      # 20
+  }
+  # 21
+  return z;
+}
+# 22 (function definition)
+int mirror(const tile &x) {
+  # 23
+  ;
+  # 24 (for loop)
+  for (int i = 1; i < 4; i++) {
+    # 25 (custom function call) [rotate]
+    ;
+    # 26 (if branch)
+    if (y == x)
+      # 27
+  }
+  # 28
+  return r;
+}
+# 29 (function definition)
+tile get_face(const tile &u, const tile &d, int x, int y) {
+  # 30 (custom function call)
+  return normalize({u[x], u[y], d[3 - y], d[3 - x]});
+}
+# 31 (function definition)
+long id(const tile &x) {
+  # 32
+  return x[0] * 1000000000L + x[1] * 1000000L + x[2] * 1000L + x[3];
+}
+# 33 (function definition)
+long get_face_id(const tile &u, const tile &d, int x, int y) {
+  # 34
+  ;
+  # 35 (for loop)
+  for (int i = 0; i < 3; i++) {
+    # 36
+    ;
+    # 37 (if branch)
+    if (z < r)
+      # 38
+  }
+  # 39
+  return r;
+}
+# 40 (function definition)
+long solve() {
+  # 41
+  ;
+  # 42 (for loop)
+  for (int i = 0; i < n; i++) {
+    # 43
+  }
+  # 44
+  ;
+  # 45 (for loop)
+  for (int i = 0; i < n; i++) {
+    # 46
+    ;
+    # 47 (for loop within loop)
+    for (int j = i + 1; j < n; j++) {
+      # 48
+      ;
+      # 49 (for loop within loop)
+      for (int k = 0; k < 4; k++) {
+        # 50 (custom function call) [rotate]
+        ;
+        # 51 (for loop within loop)
+        for (int t = 0; t < 4; t++) {
+          # 52 [auto, get, find]
+          ;
+          # 53 (if branch)
+          if (p == ct.end()) {
+            # 54
+            break;
+          }
+          # 55
+        }
+        # 56
+        ;
+        # 57 (for loop within loop)
+        for (int t = 0; t < 4; t++) {
+          # 58 [auto, find]
+          ;
+          # 59 (if branch)
+          if (p == ct.end())
+            # 60
+            break;
+          # 61
+        }
+      }
+      # 62
+    }
+    # 63
+  }
+  # 64
+  return ans / 3;
+}
+# 65 (function definition)
+void output(long ans) { printf("%ld\n", ans); }
+# 66 (function definition)
+void cleanup() {}
+# 67 (function definition)
+int main() {
+  # 68 (while loop, custom function call)
+  while (input()) {
+    # 69
+  }
+}
+
+"""
+1 -> 2
+2 -> 3
+2 -> 9
+3 -> 4 (scanf("%d", &n) < 0)
+3 -> 5
+4 -> 5
+5 -> 6 (int i = 0; i < n; i++)
+5 -> 8
+6 -> 7 (int j = 0; j < 4; j++)
+7 -> 8
+10 -> 11
+10 -> 15
+11 -> 12
+12 -> 13
+12 -> 14
+13 -> 14
+15 -> 22
+16 -> 17
+17 -> 18
+17 -> 21
+18 -> 19
+19 -> 20
+20 -> 21
+22 -> 29
+23 -> 24
+24 -> 25
+24 -> 28
+25 -> 26
+26 -> 27
+27 -> 28
+29 -> 31
+30 -> 31
+31 -> 33
+32 -> 33
+33 -> 40
+34 -> 35
+35 -> 36
+35 -> 39
+36 -> 37
+37 -> 38
+38 -> 39
+40 -> 65
+41 -> 42
+42 -> 43
+42 -> 44
+43 -> 44
+45 -> 46
+45 -> 64
+46 -> 47
+47 -> 48
+47 -> 63
+48 -> 49
+49 -> 50
+49 -> 62
+50 -> 51
+51 -> 52
+51 -> 56
+52 -> 53
+53 -> 54
+53 -> 55
+54 -> 55
+57 -> 58
+58 -> 59
+59 -> 60
+59 -> 61
+60 -> 61
+66 -> 67
+67 -> 68
+68 -> 69 (input())
+"""
+
+
+# 1 (import package) [vector, const, push_back, tie, ios, pair, double, cout]
+#include <bits/stdc++.h>
+#define fore(i, a, b) for (int i = (a), ThxMK = (b); i < ThxMK; ++i)
+#define all(s) begin(s), end(s)
+#define sz(s) int(s.size())
+using namespace std;
+#define deb(x) cout << #x ": " << (x) << endl;
+# 2
+vi primes(1, 2);
+# 3 (function definition)
+void sieve() {
+  # 4
+  ;
+  # 5 (for loop)
+  for (int i = 4; i < N; i += 2)
+    # 6
+    ;
+  # 7 (for loop)
+  for (int i = 3; i * i <= N; i += 2)
+    # 8 (if branch)
+    if (!m[i])
+      # 9 (for loop within loop)
+      for (int j = i * i; j < N; j += i)
+        # 10
+        ;
+  # 11 (for loop)
+  for (int i = 3; i < N; i += 2)
+    # 12 (if branch)
+    if (!m[i])
+      # 13
+}
+# 14 (function definition)
+void pascal() {
+  # 15 [vector]
+}
+# 16 (function definition, custom function call)
+lli gcd(lli a, lli b) { return (b ? gcd(b, a % b) : a); }
+# 17 (function definition)
+lli lcm(lli a, lli b) {
+  # 18 (if branch)
+  if (a < b)
+    # 19 [swap]
+    ;
+  # 20 (custom function call) [gcd]
+  return a * b;
+}
+# 21 (function definition)
+int popcount(lli x) { return __builtin_popcountll(x); }
+# 22 (function definition)
+lli poww(lli a, lli b) {
+  # 23
+  ;
+  # 24 (while loop)
+  while (b) {
+    # 25 (if branch)
+    if (b & 1)
+      # 26
+      ;
+    # 27
+  }
+  # 28
+  return res;
+}
+# 29 (function definition)
+lli powm(lli a, lli b) {
+  # 30
+  ;
+  # 31 (while loop)
+  while (b) {
+    # 32 (if branch)
+    if (b & 1)
+      # 33
+      ;
+    # 34
+  }
+  # 35
+  return res;
+}
+# 36 (function definition)
+bool isPrime(lli x) {
+  # 37 (if branch)
+  if (x == 1)
+    # 38
+    return 0;
+  # 39 (for loop)
+  for (auto i : primes) {
+    # 40 (if branch)
+    if (i * i > x)
+      # 41
+      return 1;
+    # 42 (if branch)
+    if (x % i == 0)
+      # 43
+      return 0;
+  }
+  # 44
+  return 1;
+}
+# 45 (function definition)
+lli SUM(lli a, lli b, lli mod = MOD) { return (a + b + mod) % mod; }
+# 46 (function definition)
+void solve() {
+  # 47 [auto]
+  cin >> n;
+  fore(i, 0, n) cin >> v[i];
+    # 48 (if branch)
+    if (l == r)
+      # 49
+      return 0;
+    # 50 (if branch)
+    if (dp[l][r] != -1)
+      # 51
+      return dp[l][r];
+    # 52 [min]
+    ;
+                                               # 53
+                                               ;
+    # 54
+    return dp[l][r];
+  # 55
+  cout << f(f, 0, n - 1) << ENDL;
+}
+# 56 (function definition, custom function call)
+int main() { _ solve(); }
+
+"""
+1 -> 2
+2 -> 3
+3 -> 4
+3 -> 14
+4 -> 5
+5 -> 6
+5 -> 7
+6 -> 7
+7 -> 8 (int i = 3; i * i <= N; i += 2)
+7 -> 11
+8 -> 9 (!m[i])
+9 -> 10 (int j = i * i; j < N; j += i)
+10 -> 11
+11 -> 12 (int i = 3; i < N; i += 2)
+12 -> 13 (!m[i])
+13 -> 14
+14 -> 16
+15 -> 16
+17 -> 18
+17 -> 21
+18 -> 19 (a < b)
+18 -> 20
+19 -> 20
+22 -> 23
+22 -> 29
+23 -> 24
+24 -> 25
+24 -> 28
+25 -> 26 (b & 1)
+25 -> 27
+26 -> 27
+29 -> 36
+30 -> 31
+31 -> 32
+31 -> 35
+32 -> 33 (b & 1)
+32 -> 34
+33 -> 34
+36 -> 45
+37 -> 38 (x == 1)
+37 -> 39
+38 -> 39
+39 -> 40 (auto i : primes)
+39 -> 44
+40 -> 41 (i * i > x)
+40 -> 42
+41 -> 42
+42 -> 43 (x % i == 0)
+43 -> 44
+46 -> 47
+46 -> 56
+47 -> 48
+47 -> 55
+48 -> 49 (l == r)
+48 -> 50
+49 -> 50
+50 -> 51 (dp[l][r] != -1)
+50 -> 52
+51 -> 52
+52 -> 54
+53 -> 54
+"""
+
+
+# 1 (import package) [vector, const, pair, bool, double, acos]
+#include <bits/stdc++.h>
+using namespace std;
+#define rep(i, n) for (ll i = 0; i < n; i++)
+#define FOR(i, a, b) for (ll i = a; i < b; i++)
+# 2 (function definition)
+template <typename T> inline bool chmax(T &a, T b) {
+  # 3 (if branch)
+  if (a < b) {
+    # 4
+    return true;
+  }
+  # 5
+  return false;
+}
+# 6 (function definition)
+template <typename T> inline bool chmin(T &a, T b) {
+  # 7 (if branch)
+  if (a > b) {
+    # 8
+    return true;
+  }
+  # 9
+  return false;
+}
+# 10
+template <typename T> ostream &operator<<(ostream &s, const complex<T> &d) {
+  # 11
+  return s << "(" << d.real() << ", " << d.imag() << ")";
+}
+# 12 [operator, operator<<, const, operator<, pair]
+template <typename T1, typename T2>
+  # 13
+  return s << "(" << d.first << ", " << d.second << ")";
+}
+# 14
+template <typename T> ostream &operator<<(ostream &s, const vector<T> &d) {
+  # 15 [size]
+  ;
+    # 16
+    ;
+    # 17 (if branch)
+    if (i < len - 1)
+      # 18
+  }
+  # 19
+  return s;
+}
+# 20 [operator, operator<<, vector, const, operator<]
+template <typename T>
+  # 21 [size]
+  return s;
+}
+# 22
+template <typename T> ostream &operator<<(ostream &s, const set<T> &v) {
+  # 23
+  ;
+  # 24 (for loop)
+  for (auto itr = v.begin(); itr != v.end(); ++itr) {
+    # 25 (if branch)
+    if (itr != v.begin()) {
+      # 26
+    }
+    # 27
+  }
+  # 28
+  return s;
+}
+# 29 [const, operator<, operator, operator<<]
+template <typename T1, typename T2>
+  # 30
+  ;
+  # 31 (for loop)
+  for (auto itr = m.begin(); itr != m.end(); ++itr) {
+    # 32
+  }
+  # 33
+  return s;
+}
+# 34 (function definition)
+void dfs(int v) {
+  # 35 (if branch)
+  if (used[v])
+    # 36 [return]
+    ;
+  # 37
+  ;
+  # 38 (if branch)
+  if (v >= V)
+    # 39
+    ;
+  # 40 (else branch)
+  else
+    # 41
+    ;
+  # 42 (for loop)
+  for (auto itr : g[v]) {
+    # 43
+  }
+}
+# 44 (function definition)
+int main() {
+  # 45 [tie, ios, vector]
+  cin >> n;
+    # 46 [push_back]
+    cin >> x >> y;
+  }
+  # 47
+  ;
+    # 48
+  }
+  # 49
+  cout << ans - n << endl;
+}
+
+"""
+1 -> 2
+2 -> 3
+2 -> 6
+3 -> 4 (a < b)
+3 -> 5
+4 -> 5
+6 -> 10
+7 -> 8 (a > b)
+7 -> 9
+8 -> 9
+10 -> 12
+11 -> 12
+12 -> 14
+13 -> 14
+14 -> 20
+15 -> 16
+15 -> 19
+16 -> 17
+17 -> 18
+18 -> 19
+20 -> 22
+21 -> 22
+22 -> 29
+23 -> 24
+24 -> 25
+24 -> 28
+25 -> 26 (itr != v.begin())
+25 -> 27
+26 -> 27
+29 -> 34
+30 -> 31
+31 -> 32
+31 -> 33
+32 -> 33
+34 -> 44
+35 -> 36 (used[v])
+35 -> 37
+36 -> 37
+38 -> 39
+38 -> 40
+39 -> 40
+40 -> 42
+41 -> 42
+42 -> 43 (auto itr : g[v])
+43 -> 44
+45 -> 46
+45 -> 47
+46 -> 47
+47 -> 49
+48 -> 49
+"""
+
+
+# 1 (import package)
+#include <bits/stdc++.h>
+using namespace std;
+# 2
+typedef struct ANode {
+  # 3
+  ;
+  # 4
+  struct ANode *nextarc;
+# 5
+typedef struct Vnode {
+  # 6 [count]
+  ;
+# 7
+typedef struct node {
+  # 8
+  ;
+# 9 (function definition)
+void add(AdjGraph *G, ll u, ll v) {
+  # 10 [sizeof, malloc]
+}
+# 11 (function definition)
+void BFS(AdjGraph *G) {
+  # 12
+  ;
+  # 13 (for loop)
+  for (i = 1; i <= n; i++)
+    # 14
+    ;
+  # 15
+  ;
+  # 16 (while loop)
+  while (qu.size()) {
+    # 17
+    ;
+    # 18 (while loop within loop)
+    while (p != NULL) {
+      # 19 (if branch)
+      if (visited[p->adjvex] == 0) {
+        # 20
+      }
+      # 21
+    }
+  }
+}
+# 22 (function definition)
+int main() {
+  # 23 [sizeof, malloc]
+  cin >> n >> m;
+  # 24 (for loop)
+  for (ll i = 1; i <= m; i++) {
+    # 25
+    cin >> a >> b;
+  }
+  # 26 (for loop)
+  for (ll i = 1; i <= n; i++)
+    # 27
+    ;
+  # 28
+  ;
+  # 29 (for loop)
+  for (ll i = 1; i <= n; i++)
+    # 30 (if branch)
+    if (!visited[i]) {
+      # 31
+      cout << "No" << endl;
+      return 0;
+    }
+  # 32
+  cout << "Yes" << endl;
+  # 33 (for loop)
+  for (ll i = 2; i <= n; i++) {
+    # 34
+    cout << high[i] << endl;
+  }
+  # 35
+  return 0;
+}
+
+"""
+1 -> 2
+2 -> 3
+2 -> 5
+3 -> 4
+4 -> 5
+5 -> 7
+6 -> 7
+7 -> 9
+8 -> 9
+9 -> 11
+10 -> 11
+11 -> 22
+12 -> 13
+13 -> 14
+13 -> 15
+14 -> 15
+16 -> 17
+17 -> 18
+18 -> 19
+19 -> 20 (visited[p->adjvex] == 0)
+19 -> 21
+20 -> 21
+23 -> 24
+24 -> 25
+24 -> 26
+25 -> 26
+26 -> 27 (ll i = 1; i <= n; i++)
+26 -> 28
+27 -> 28
+29 -> 30
+29 -> 32
+30 -> 31 (!visited[i])
+31 -> 32
+33 -> 34
+33 -> 35
+34 -> 35
+"""
+
+
+# 1 (import package) [char, make_pair, const, pair, push_back]
+#include <algorithm>
+#include <cstdio>
+using namespace std;
+#define rep(i, n) for (int i = 0; i < (n); i++)
+#define rep1(i, n) for (int i = 1; i <= (n); i++)
+#define co(x) cout << (x) << "\n"
+#define cosp(x) cout << (x) << " "
+#define ce(x) cerr << (x) << "\n"
+#define cesp(x) cerr << (x) << " "
+# 2 (function definition)
+void dfs(int v, int d) {
+  # 3
+  ;
+  # 4 (for loop)
+  for (int to = he[v]; to; to = ne[to]) {
+    # 5 (if branch)
+    if (D[E[to]] < 0)
+      # 6
+  }
+}
+# 7 (function definition)
+int dfs2(int v, int prev, int d) {
+  # 8 (if branch)
+  if (d > K / 2)
+    # 9
+    return 0;
+  # 10
+  ;
+  # 11 (for loop)
+  for (int to = he[v]; to; to = ne[to]) {
+    # 12 (if branch)
+    if (E[to] != prev)
+      # 13
+  }
+  # 14
+  return ret;
+}
+# 15 (function definition)
+inline char getcha() {
+  # 16 (if branch)
+  if (ci - cn == cm) {
+    # 17 [fread, stdin]
+  }
+  # 18
+  return *ci++;
+}
+# 19 (function definition)
+inline int getint() {
+  # 20
+  ;
+  # 21 (if branch)
+  if (ci - cn + 16 > cm)
+    # 22 (while loop, custom function call)
+    while ((ct = getcha()) >= '0')
+      # 23
+      ;
+  # 24 (else branch)
+  else
+    # 25 (while loop)
+    while ((ct = *ci++) >= '0')
+      # 26
+      ;
+  # 27
+  return A;
+}
+# 28 (function definition)
+int main() {
+  # 29
+  ;
+    # 30
+  }
+  # 31 (if branch)
+  if (K == 1) {
+    # 32
+    printf("%d\n", N - 2);
+    return 0;
+  }
+  # 33 [if]
+  ;
+    # 34
+  }
+  # 35 [bool]
+  ;
+    # 36 (if branch)
+    if (saidai < D[i]) {
+      # 37
+    }
+    # 38 (if branch)
+    if (D[i] < K / 2) {
+      # 39
+    }
+  }
+  # 40 (if branch)
+  if (saidai <= K) {
+    # 41
+    printf("0\n");
+    return 0;
+  }
+  # 42
+  ;
+    # 43 (if branch)
+    if (D[i] < K / 2)
+      # 44
+      ;
+    # 45 (if branch)
+    if (jisuu[i] == 1)
+      # 46
+  }
+  # 47 (if branch)
+  if (K % 2 == 0) {
+    # 48
+    ;
+      # 49 (if branch)
+      if (!muri[i]) {
+        # 50 [min]
+      }
+    }
+    # 51
+    printf("%d", kotae);
+  # 52 (else branch)
+  } else {
+    # 53
+    ;
+      # 54 (for loop)
+      for (int to = he[i]; to; to = ne[to]) {
+        # 55
+        ;
+        # 56 (if branch)
+        if (i < j) {
+          # 57 (if branch)
+          if (!muri[i] && !muri[j]) {
+            # 58 [min]
+          }
+        }
+      }
+    }
+    # 59
+    printf("%d", kotae);
+  }
+  # 60 [return]
+}
+
+"""
+1 -> 2
+2 -> 3
+2 -> 7
+3 -> 4
+4 -> 5
+5 -> 6 (D[E[to]] < 0)
+6 -> 7
+7 -> 15
+8 -> 9 (d > K / 2)
+8 -> 10
+9 -> 10
+11 -> 12
+11 -> 14
+12 -> 13 (E[to] != prev)
+13 -> 14
+15 -> 19
+16 -> 17 (ci - cn == cm)
+16 -> 18
+17 -> 18
+19 -> 28
+20 -> 21
+21 -> 22
+21 -> 24
+22 -> 23 ((ct = getcha()) >= '0')
+23 -> 24
+24 -> 27
+25 -> 26 ((ct = *ci++) >= '0')
+26 -> 27
+29 -> 30
+29 -> 31
+30 -> 31
+31 -> 32 (K == 1)
+31 -> 33
+32 -> 33
+33 -> 35
+34 -> 35
+35 -> 40
+36 -> 37 (saidai < D[i])
+36 -> 38
+37 -> 38
+38 -> 39 (D[i] < K / 2)
+39 -> 40
+40 -> 41 (saidai <= K)
+40 -> 42
+41 -> 42
+42 -> 47
+43 -> 44 (D[i] < K / 2)
+43 -> 45
+44 -> 45
+45 -> 46 (jisuu[i] == 1)
+46 -> 47
+47 -> 48 (K % 2 == 0)
+47 -> 52
+48 -> 49
+48 -> 51
+49 -> 50 (!muri[i])
+50 -> 51
+52 -> 60
+53 -> 54
+53 -> 59
+54 -> 55 (int to = he[i]; to; to = ne[to])
+55 -> 56
+56 -> 57
+57 -> 58 (!muri[i] && !muri[j])
+58 -> 59
+"""

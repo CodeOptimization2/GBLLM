@@ -1,3 +1,12 @@
+# -*- coding: utf-8 -*-
+"""Plot Paper v5 Fig. 11: Top-1 NC/NO/NH/FH distribution for GBLLM and all baselines.
+
+Backward-compatible with both:
+  - Paper v5 full-baseline CSV (default: results/optimization_levels_summary.csv),
+    plotting all 8 applicable baselines + GBLLM per language in stacked subplots.
+  - Legacy 6-method CSV (Instruction, ICL, RAG, COT, SBLLM, GBLLM).
+"""
+
 import argparse
 from pathlib import Path
 
@@ -5,140 +14,137 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
+METRICS = ("NC", "NO", "NH", "FH")
+BAR_STYLE = {
+    "NC": {"color": "#FE7E0D", "hatch": "\\\\\\\\"},
+    "NO": {"color": "#1BA1E2", "hatch": "||||"},
+    "NH": {"color": "#8C564B", "hatch": "*"},
+    "FH": {"color": "#66CC66", "hatch": "/////"},
+}
+PREFERRED_ORDER = (
+    "Instruction",
+    "ICL",
+    "RAG",
+    "COT",
+    "AutoPatch",
+    "FasterPy",
+    "EffiSkill",
+    "Effi-Learner",
+    "SBLLM",
+    "GBLLM",
+)
+DATASET_ALIASES = {
+    "PIE_Cpp": "PIE_Cpp",
+    "PIE-C++": "PIE_Cpp",
+    "PIE-C++(O3)": "PIE_Cpp",
+    "PIE_Py": "PIE_Py",
+    "PIE-Python": "PIE_Py",
+}
 
-METHODS = ['Instruction', 'ICL', 'RAG', 'COT', 'SBLLM', 'GBLLM']
-METRICS = ['NC', 'NO', 'NH', 'FH']
 
-
-def load_plot_data(dataset_path):
+def load_plot_data(dataset_path: Path) -> dict:
     df = pd.read_csv(dataset_path)
-    required_columns = {'dataset', 'method', *METRICS}
-    missing_columns = required_columns.difference(df.columns)
-    if missing_columns:
-        raise ValueError(
-            f"Missing columns in {dataset_path}: {', '.join(sorted(missing_columns))}"
-        )
+    required = {"dataset", "method", *METRICS}
+    missing = required.difference(df.columns)
+    if missing:
+        raise ValueError(f"Missing columns in {dataset_path}: {', '.join(sorted(missing))}")
 
-    duplicated = df.duplicated(subset=['dataset', 'method'], keep=False)
+    df = df.copy()
+    df["dataset"] = df["dataset"].map(lambda v: DATASET_ALIASES.get(str(v).strip(), str(v).strip()))
+    duplicated = df.duplicated(subset=["dataset", "method"], keep=False)
     if duplicated.any():
-        duplicate_pairs = df.loc[duplicated, ['dataset', 'method']].to_dict('records')
-        raise ValueError(f"Duplicate dataset/method rows: {duplicate_pairs}")
+        dup_pairs = df.loc[duplicated, ["dataset", "method"]].to_dict("records")
+        raise ValueError(f"Duplicate dataset/method rows: {dup_pairs}")
 
-    indexed = df.set_index(['dataset', 'method'])
+    order_rank = {m: i for i, m in enumerate(PREFERRED_ORDER)}
     plot_data = {}
-    for dataset in ('PIE_Cpp', 'PIE_Py'):
-        missing_methods = [method for method in METHODS if (dataset, method) not in indexed.index]
-        if missing_methods:
-            raise ValueError(
-                f"Missing methods for {dataset}: {', '.join(missing_methods)}"
-            )
+    for dataset in ("PIE_Cpp", "PIE_Py"):
+        sub = df.loc[df["dataset"] == dataset].copy()
+        if sub.empty:
+            raise ValueError(f"No rows found for dataset '{dataset}' in {dataset_path}")
+        sub["_rank"] = sub["method"].map(lambda m: order_rank.get(str(m), len(order_rank)))
+        sub = sub.sort_values(["_rank", "method"], kind="stable")
+        methods = sub["method"].astype(str).tolist()
         plot_data[dataset] = {
-            metric: [float(indexed.loc[(dataset, method), metric]) for method in METHODS]
-            for metric in METRICS
+            "methods": methods,
+            **{metric: sub[metric].astype(float).tolist() for metric in METRICS},
         }
     return plot_data
 
 
-def plot_example_chart(dataset_path, output_path=None):
+def plot_chart(dataset_path: Path, output_path: Path | None = None, no_show: bool = False):
     plot_data = load_plot_data(dataset_path)
-    categories = METHODS
-    PIE_Cpp_NC = plot_data['PIE_Cpp']['NC']
-    PIE_Cpp_NO = plot_data['PIE_Cpp']['NO']
-    PIE_Cpp_NH = plot_data['PIE_Cpp']['NH']
-    PIE_Cpp_FH = plot_data['PIE_Cpp']['FH']
-    PIE_Py_NC = plot_data['PIE_Py']['NC']
-    PIE_Py_NO = plot_data['PIE_Py']['NO']
-    PIE_Py_NH = plot_data['PIE_Py']['NH']
-    PIE_Py_FH = plot_data['PIE_Py']['FH']
+    max_val = max(
+        max(plot_data[ds][metric])
+        for ds in ("PIE_Cpp", "PIE_Py")
+        for metric in METRICS
+    )
+    ylim_top = max(75.0, float(np.ceil((max_val + 6.0) / 10.0) * 10.0))
 
+    fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(13.5, 7.6), sharey=True)
+    panels = (
+        (ax1, "PIE_Cpp", "(a) Proportions of optimization levels on C++ (O3)."),
+        (ax2, "PIE_Py", "(b) Proportions of optimization levels on Python."),
+    )
+    width = 0.19
+    offsets = (-1.5 * width, -0.5 * width, 0.5 * width, 1.5 * width)
 
-    x = np.arange(len(categories))
-    width = 0.2
+    for ax, ds_key, caption in panels:
+        pdata = plot_data[ds_key]
+        methods = pdata["methods"]
+        x = np.arange(len(methods))
+        for offset, metric in zip(offsets, METRICS):
+            style = BAR_STYLE[metric]
+            ax.bar(
+                x + offset,
+                pdata[metric],
+                width,
+                label=metric,
+                color=style["color"],
+                hatch=style["hatch"],
+                edgecolor="white",
+                linewidth=0.4,
+            )
+        ax.set_xticks(x)
+        ax.set_xticklabels(methods, fontsize=12)
+        ax.set_ylim(0, ylim_top)
+        ax.set_ylabel("Percentage (%)", fontsize=13)
+        ax.yaxis.grid(True, linestyle="--", alpha=0.45)
+        ax.set_axisbelow(True)
+        ax.text(0.5, -0.22, caption, transform=ax.transAxes, ha="center", fontsize=13)
 
-    # fig, ax = plt.subplots(figsize=(11, 4))
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(18, 3.7), sharey=True)
-
-    # Plot four groups of bars (Subplot 1)
-    ax1.bar(x - 1.5*width, PIE_Cpp_NC, width, label='NC', color='#FE7E0D', hatch='\\\\\\\\')
-    ax1.bar(x - 0.5*width, PIE_Cpp_NO, width, label='NO', color='#1BA1E2', hatch='||||')
-    ax1.bar(x + 0.5*width, PIE_Cpp_NH, width, label='NH', color='#8C564B', hatch='*')
-    ax1.bar(x + 1.5*width, PIE_Cpp_FH, width, label='FH', color='#66CC66', hatch='/////')
-
-    # Plot four groups of bars (Subplot 2)
-    ax2.bar(x - 1.5*width, PIE_Py_NC, width, label='NC', color='#FE7E0D', hatch='\\\\\\\\')
-    ax2.bar(x - 0.5*width, PIE_Py_NO, width, label='NO', color='#1BA1E2', hatch='||||')
-    ax2.bar(x + 0.5*width, PIE_Py_NH, width, label='NH', color='#8C564B', hatch='*')
-    ax2.bar(x + 1.5*width, PIE_Py_FH, width, label='FH', color='#66CC66', hatch='/////')
-    
-
-    # Coordinates and style settings
-    ax1.set_xticks(x)
-    ax1.set_xticklabels(categories, fontsize=15)
-    ax1.set_ylim(0, 70)
-    ax1.set_ylabel('Percentage (%)', fontsize=15)
-    ax1.yaxis.grid(True, linestyle='--', alpha=0.5)
-
-    ax2.set_xticks(x)
-    ax2.set_xticklabels(categories, fontsize=15)
-    ax2.yaxis.grid(True, linestyle='--', alpha=0.5)
-
-
-    # Configure spines (borders)
-    ax1.spines['top'].set_visible(True)
-    ax1.spines['bottom'].set_visible(True)
-    ax1.spines['left'].set_visible(True)
-    ax1.spines['right'].set_visible(False)
-
-    ax2.spines['top'].set_visible(True)
-    ax2.spines['bottom'].set_visible(True)
-    ax2.spines['left'].set_visible(False)
-    ax2.spines['right'].set_visible(True)
-
-
-    # 'best', 'upper right', 'upper left', 'lower left', 'lower right', 'right', 'center left', 'center right', 'lower center', 'upper center', 'center'
-    # ax.legend(frameon=False, fontsize=10, loc='upper right')
-    ax1.legend(frameon=False, loc='best')
-    # ax2.legend(frameon=False, loc='upper left')
-    ax2.legend(frameon=False, loc='best')
-
-
-    plt.tight_layout(rect=[0, 0.05, 1, 1]) 
-
-
-    # Place subplot descriptions at the bottom of the entire figure
-    fig.text(0.25, 0.02,
-             '(a) The proportion of different optimization level on C++ (O3).',
-             ha='center', fontsize=14)
-    fig.text(0.75, 0.02,
-             '(b) The proportion of different optimization level on Python.',
-             ha='center', fontsize=14)
-    
+    handles, labels = ax1.get_legend_handles_labels()
+    fig.legend(handles, labels, loc="upper center", ncol=4, frameon=False, fontsize=12, bbox_to_anchor=(0.5, 0.99))
+    plt.tight_layout(rect=[0, 0.02, 1, 0.94])
+    plt.subplots_adjust(hspace=0.38)
 
     if output_path:
-        output_path = Path(output_path)
         output_path.parent.mkdir(parents=True, exist_ok=True)
-        fig.savefig(output_path, dpi=300, bbox_inches='tight')
-    else:
+        fig.savefig(output_path, dpi=300, bbox_inches="tight")
+        print(f"Saved Fig. 11 to: {output_path}")
+    elif not no_show:
         plt.show()
+    plt.close(fig)
 
 
 def parse_args():
-    parser = argparse.ArgumentParser(description="Draw the RQ2 optimization-level chart.")
+    parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--dataset-path",
-        required=True,
+        type=Path,
+        default=Path(__file__).parent / "results" / "optimization_levels_summary.csv",
         help="CSV with columns: dataset, method, NC, NO, NH, FH.",
     )
-    parser.add_argument(
-        "--output-path",
-        help="Optional output image path. If omitted, display the plot interactively.",
-    )
+    parser.add_argument("--output-path", type=Path, help="Optional output image path.")
+    parser.add_argument("--no-show", action="store_true")
     return parser.parse_args()
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     args = parse_args()
-    dataset_path = Path(args.dataset_path).expanduser()
+    if args.no_show:
+        plt.switch_backend("Agg")
+    dataset_path = args.dataset_path.expanduser()
     if not dataset_path.is_file():
         raise FileNotFoundError(f"RQ2 histogram CSV not found: {dataset_path}")
-    plot_example_chart(dataset_path, args.output_path)
+    plot_chart(dataset_path, args.output_path.expanduser() if args.output_path else None, no_show=args.no_show)

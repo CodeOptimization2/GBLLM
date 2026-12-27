@@ -1,21 +1,25 @@
-# -------------------------- Configuration Variables --------------------------
+#!/usr/bin/env bash
+set -euo pipefail
 
-# [Model] Specifies the Large Language Model (LLM) to be used.
-# Options: 
-#   - DeepSeekV32: DeepSeek-V3.2-Exp (Core Index: 519)
-#   - CodeLlama13B: CodeLlama-13b-Instruct-hf (Core Index: 101)
-#   - CodeLlama34B: CodeLlama-34b-Instruct-hf (Core Index: 110)
-#   - GPT3: gpt-3.5-turbo-0125 (Core Index: 319)
-#   - Gemini: Gemini-2.5-flash (Core Index: 239)
-Model=DeepSeekV32
+# Full-dataset core indices. Suffixes must match Large_model_API_generation.py.
+Core_Number="${CORE_NUMBER:-519}"
+case "$Core_Number" in
+  109) Model=CodeLlama13B ;;
+  119) Model=CodeLlama34B ;;
+  239) Model=Gemini ;;
+  319) Model=GPT3 ;;
+  519) Model=DeepSeekV32 ;;          # DeepSeek-V3.2-Exp
+  529) Model=DeepSeekV41Flash ;;     # Supplementary experiment
+  539) Model=DeepSeekV32Official ;;  # DeepSeek-V3.2
+  *) echo "Unsupported full-dataset CORE_NUMBER: $Core_Number" >&2; exit 2 ;;
+esac
 
-# [dataset] Target dataset for evaluation.
-# Options: PIE, PPIE
-dataset=PIE
-
-# [lang] Programming language of the source code.
-# Options: Py (Python), Cpp (C++)
-lang=Py
+case "${DATASET:-PIE_Py}" in
+  PIE_Py) dataset=PIE; lang=Py ;;
+  PIE_Cpp) dataset=PIE; lang=Cpp ;;
+  PPIE|DB_Py) dataset=DB; lang=Py ;;
+  *) echo "DATASET must be PIE_Py, PIE_Cpp or PPIE (DB_Py)." >&2; exit 2 ;;
+esac
 
 # [Num_threads] Number of parallel threads.
 # Increase this value to speed up processing; monitor API rate limits accordingly.
@@ -24,15 +28,14 @@ Num_threads=1
 # [Output_Prompt] Debugging flag.
 # Set to 'True' to print the generated prompts to the console for troubleshooting.
 Output_Prompt=False
-
-# [Core_Number] Unique identifier mapped to the selected Model.
-# 101: CodeLlama13B | 110: CodeLlama34B | 239: Gemini | 319: GPT3 | 519: DeepSeekV32
-Core_Number=519
-
-
-
 Prompt=5_Generate_NL_Use_IO__My_Adopted
 base_df=Code_Data_Table/${dataset}_${lang}_010_${Model}__Change_Order.csv
+if (( $# == 1 )); then
+  python Prepare_Generation_Input.py --dataset-path "$1" --output-path "$base_df"
+elif (( $# > 1 )) || [[ ! -f "$base_df" ]]; then
+  echo "Pass a released GBLLM CSV or prepare $base_df first." >&2
+  exit 2
+fi
 Gen_df=Code_Data_Table/${dataset}_${lang}_110
 iteration_round=0
 Num_gen_codes=1

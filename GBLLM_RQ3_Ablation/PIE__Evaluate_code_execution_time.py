@@ -2,6 +2,7 @@
 # print(f"### :\n{}")
 # #####################################################################################################################🔖💡✅🟨
 
+import ast
 import os
 from tqdm import tqdm
 import json
@@ -66,9 +67,8 @@ def set_extra_parameters(args):
     ACCURACY_THRESHOLD = args.accuracy_threshold
 
     default_test_column_name_list = [
-    ['Cot_NL_CFG_SlowMidFastTime_Round2_G5__Predict_Fast_code_1', 'Cot_NL_CFG_SlowMidFastTime_Round2_G5__Predict_Fast_code_2', 'Cot_NL_CFG_SlowMidFastTime_Round2_G5__Predict_Fast_code_3', 'Cot_NL_CFG_SlowMidFastTime_Round2_G5__Predict_Fast_code_4', 'Cot_NL_CFG_SlowMidFastTime_Round2_G5__Predict_Fast_code_5',],
-    ['Cot_NL_CFG_SlowMidFastTime_Round2_G5__Predict_Fast_code_1', 'Cot_NL_CFG_SlowMidFastTime_Round2_G5__Predict_Fast_code_2', 'Cot_NL_CFG_SlowMidFastTime_Round2_G5__Predict_Fast_code_3', 'Cot_NL_CFG_SlowMidFastTime_Round2_G5__Predict_Fast_code_4', 'Cot_NL_CFG_SlowMidFastTime_Round2_G5__Predict_Fast_code_5',],
-    ['Cot_NL_CFG_SlowMidFastTime_Round3_G5__Predict_Fast_code_1', 'Cot_NL_CFG_SlowMidFastTime_Round3_G5__Predict_Fast_code_2', 'Cot_NL_CFG_SlowMidFastTime_Round3_G5__Predict_Fast_code_3', 'Cot_NL_CFG_SlowMidFastTime_Round3_G5__Predict_Fast_code_4', 'Cot_NL_CFG_SlowMidFastTime_Round3_G5__Predict_Fast_code_5',],
+        [f'Cot_NL_CFG_SlowMidFastTime_Round{round_no}_G5__Predict_Fast_code_{i}' for i in range(1, 6)]
+        for round_no in range(1, 4)
     ]
 
     if args.column_prefix:
@@ -172,7 +172,11 @@ def single_df_traversal_func(df_name, df, used_io_type):
         if ('_Ori' not in col_name) and ('_log_probs' not in col_name):
             df = traverse_single_column_func(df, prediction_column_name=col_name, save_name=col_name, used_io_type=used_io_type)
 
-    # Save modified data to new CSV file
+    # Explicit paths from the ablation runner do not use numeric PIE file numbers.
+    if SAVE_SET_PATH.endswith('.csv'):
+        df.to_csv(SAVE_SET_PATH, index=False)
+        return df
+
     if 'PIE_Py_' in df_name:
         pie_number = df_name.split('PIE_Py_')[-1].split('_')[0]
     elif 'PIE_Cpp_' in df_name:
@@ -194,11 +198,7 @@ def single_df_traversal_func(df_name, df, used_io_type):
     elif ('Generate_IO' in used_io_type) or ('Gen_IO' in used_io_type):
         new_name = f"{original_name}__Intermediate_Gen_IO_Completed.csv"
 
-    # Save modified data to new CSV file
-    if SAVE_SET_PATH.endswith('.csv'):
-        df.to_csv(f'{SAVE_SET_PATH}', index=False)
-    else:
-        df.to_csv(f'{SAVE_SET_PATH}/{new_name}', index=False)
+    df.to_csv(f'{SAVE_SET_PATH}/{new_name}', index=False)
 
     return df
 
@@ -288,7 +288,7 @@ def traversal_func(df, prediction_column_name, used_io_type):
         
 
         # Evaluate code
-        io_dict = eval(io_test_list[i])
+        io_dict = ast.literal_eval(io_test_list[i])
         if io_dict['inputs'] == []:
             io_pass_rate_list.append(0)
             execution_time_list.append(1234567890)
@@ -300,11 +300,11 @@ def traversal_func(df, prediction_column_name, used_io_type):
         if 'Public_IO_unit_tests' in used_io_type or 'Hide_IO_unit_tests' in used_io_type or 'Gen_IO_Code_Only_4_Instances__Merge_Public_IO' in used_io_type or 'Gen_IO_Code_Only_4_Instances__Merge_Public_IO_Del0' in used_io_type:
             # io_pass_rate, execution_time, evaluation_result_dict = io_evaluation_func(tested_code_str, io_dict, 0, 1, i)
             # if RUN_COUNT_EXCLUDING_IGNORE > 1 and io_pass_rate > ACCURACY_THRESHOLD:
-            io_dict2 = eval(io_test_list[i])
+            io_dict2 = ast.literal_eval(io_test_list[i])
             io_pass_rate, execution_time, evaluation_result_dict = io_evaluation_func(tested_code_str, io_dict2, IGNORE_COUNT, RUN_COUNT_EXCLUDING_IGNORE, pie_index=i, stat_value='Mean')
         
         elif used_io_type in ['Gen_IO_Code_Only_4_Instances', 'Gen_IO_Code_Only_4_Instances_Initial__Repair_IO']:
-            io_dict2 = eval(io_test_list[i])
+            io_dict2 = ast.literal_eval(io_test_list[i])
             io_pass_rate, execution_time, evaluation_result_dict = io_evaluation_func(tested_code_str, io_dict2, 0, 1, pie_index=i, stat_value='Mean')
 
 

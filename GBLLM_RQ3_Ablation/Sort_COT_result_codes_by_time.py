@@ -15,7 +15,7 @@ import statistics
 
 import numpy as np
 from itertools import combinations
-from API__code_sanitization_Python import simple_clean_and_remove_comments_python_func
+from API__code_sanitization_Python import simple_clean_and_remove_comments_func as simple_clean_and_remove_comments_python_func
 # from API__code_clean_Cpp__latest5 import simple_code_clean_cpp_func
 from API__code_sanitization_Cpp import simple_clean_and_remove_comments_cpp_func
 
@@ -178,12 +178,13 @@ def sort_cot_result_code_by_time_func(args):
             expected_execution_time_list.append(_expected_execution_time)
 
     # ----------------------------------------------------------------------
-    if ("_Py_" in args.dataset_path) and ("_Cpp_" not in args.dataset_path):
+    input_name = os.path.basename(args.dataset_path)
+    if "_Py_" in input_name or input_name.startswith("PPIE_"):
         print(f"\n✓✓✓ Python Simple Code Clean and Remove Comments Started...")
         return_prompt_slow_code = [simple_clean_and_remove_comments_python_func(code) for code in return_prompt_slow_code]
         return_prompt_mid_code = [simple_clean_and_remove_comments_python_func(code) for code in return_prompt_mid_code]
         return_prompt_fast_code = [simple_clean_and_remove_comments_python_func(code) for code in return_prompt_fast_code]
-    elif ("_Cpp_" in args.dataset_path) and ("_Py_" not in args.dataset_path):
+    elif "_Cpp_" in input_name:
         print(f"\n✓✓✓ Cpp Simple Code Clean and Remove Comments Started...")
         return_prompt_slow_code = [simple_clean_and_remove_comments_cpp_func(code) for code in return_prompt_slow_code]
         return_prompt_mid_code = [simple_clean_and_remove_comments_cpp_func(code) for code in return_prompt_mid_code]

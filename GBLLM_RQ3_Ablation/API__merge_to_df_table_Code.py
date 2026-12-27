@@ -10,8 +10,8 @@ import os
 
 from tqdm import tqdm
 # Assuming the external files are named this way, but the functions inside need translation in the import
-from API__code_sanitization_Python import heavy_code_sanitization_python_func
-from API__code_sanitization_Cpp import simple_code_sanitization_cpp_func
+from API__code_sanitization_Python import heavy_python_code_cleaner as heavy_code_sanitization_python_func
+from API__code_sanitization_Cpp import simple_cpp_code_cleaner as simple_code_sanitization_cpp_func
 
 
 # #####################################################################################################################🔖💡✅🟨❌
@@ -31,9 +31,10 @@ def main():
 
 # #####################################################################################################################🔖💡✅🟨
 def merge_to_df_fast_code_func(dataset_path, generated_path, save_table_path, column_prefix):
-    if ('_Py' in dataset_path) and ('_Cpp' not in dataset_path):
+    input_name = os.path.basename(dataset_path)
+    if ('_Py' in input_name) and ('_Cpp' not in input_name):
         programming_language = 'python'
-    elif ('_Cpp' in dataset_path) and ('_Py' not in dataset_path):
+    elif ('_Cpp' in input_name) and ('_Py' not in input_name):
         programming_language = 'cpp'
         
     if os.path.exists(f"{generated_path}/0000_4.txt"):

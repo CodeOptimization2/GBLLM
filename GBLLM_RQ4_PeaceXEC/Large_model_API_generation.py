@@ -216,6 +216,17 @@ def set_extra_parameters(args):
         if core_index == 529:
             args.start_point = 0
             args.end_point = 'End'
+
+    # DeepSeek-V3.2 (official API identifier: deepseek-chat)
+    elif 530 <= core_index < 540:
+        args.model_name = 'deepseek-chat'
+        args.start_point = (core_index-530) * 200
+        args.end_point = args.start_point + 200
+        if args.end_point > 950:
+            args.end_point = 'End'
+        if core_index == 539:
+            args.start_point = 0
+            args.end_point = 'End'
     
 
     
@@ -238,6 +249,8 @@ def set_extra_parameters(args):
         args.generated_df_path = f"{args.generated_df_path}_DeepSeekV32"
     elif args.model_name == "deepseek-flash":
         args.generated_df_path = f"{args.generated_df_path}_DeepSeekV41Flash"
+    elif args.model_name == "deepseek-chat":
+        args.generated_df_path = f"{args.generated_df_path}_DeepSeekV32Official"
 
     
     
@@ -620,7 +633,7 @@ def use_api_generate_data_func(args, input_problem_str, index_str, key_index, re
 
     
     # -------------------------------------------------------------------------------------------------------------
-    elif args.model_name in ["DeepSeek-V3.2-Exp", "deepseek-flash"]:
+    elif args.model_name in ["DeepSeek-V3.2-Exp", "deepseek-flash", "deepseek-chat"]:
         model_response_text_list, model_return_dict, chain_of_thought_text, avg_log_probs = DeepSeek_Function( platform = "DeepSeek_Official",                
                                                                                                         key_index = key_index, 
                                                                                                         model_name = args.model_name,    

@@ -45,9 +45,8 @@ DEBUG=True
 def create_cmd_process_and_run_python_code_io_unit_test_func(tested_code_path: str, io_file: str, ignore_count: int = 1, run_count_excluding_ignore: int = 26, programming_language: str = 'python', pie_index: str = '0'):
     """ io_file: Dictionary path """
 
-    # Construct the command argument list. The first is the "python" executable, the second is the script to run "fun.py"
-    # cmd_list = ["taskset", "--cpu-list", "0", "python", "API__PIE_sandbox__latest6.py", tested_code_str, io_file, str(ignore_count), str(run_count_excluding_ignore), str(programming_language), str(pie_index)]
-    cmd_list = ["python", "API__PIE_sandbox__latest7.py", tested_code_path, io_file, str(ignore_count), str(run_count_excluding_ignore), str(programming_language), str(pie_index)]
+    cmd_list = [sys.executable, os.path.abspath(__file__), tested_code_path, io_file,
+                str(ignore_count), str(run_count_excluding_ignore), programming_language, str(pie_index)]
 
     try:
         cmd_process_return_value = subprocess.run(cmd_list, 
@@ -120,7 +119,7 @@ def main():
     """ Read IO File """
     if type(args.io_file) == str:
         with open(args.io_file, 'r', encoding='UTF-8') as f:
-            io_test_dict = eval(f.read())
+            io_test_dict = json.load(f)
     else:
         io_test_dict = args.io_file
 
@@ -183,14 +182,13 @@ def run_code_io_unit_test_func(
             }
 
     # ----------------------------------------------------------------------------------------------
-    """ Create CMD Command: Example: taskset 00 python code.py"""
-    if is_linux() and programming_language == "python": 
-        cmd_str = ( f"taskset --cpu-list {designated_cpu_id} {programming_language} {code_path}" )
-    elif is_linux() and programming_language == "cpp":
-        cmd_str = (f"taskset --cpu-list {designated_cpu_id} {compiled_executable_path}" )
-    else: 
-        cmd_str = f"{programming_language} {code_path}"
-    cmd_list = shlex.split(cmd_str)
+    command = [compiled_executable_path] if programming_language == "cpp" else [sys.executable, code_path]
+    if is_linux():
+        allowed = os.sched_getaffinity(0)
+        if designated_cpu_id not in allowed:
+            designated_cpu_id = min(allowed)
+        command = ["taskset", "--cpu-list", str(designated_cpu_id), *command]
+    cmd_list = command
     
     # ----------------------------------------------------------------------------------------------
     total_io_pass_single_list = []
@@ -423,7 +421,8 @@ def compile_cpp_code_func(code_path: str, compiled_executable_path: str = None, 
     if compiled_executable_path is None:
         compiled_executable_path = os.path.join(os.path.dirname(code_path), f"./Cpp_{pie_index}.out")
         # print(f"### Constructed key output path: {compiled_executable_path}")
-    cmd = ["/usr/bin/g++-13", code_path, "-o", compiled_executable_path] + shlex.split(cflags.replace('"', ""). replace("'", ""))
+    # The evaluation driver writes temp_Code.txt, so g++ needs an explicit language.
+    cmd = ["/usr/bin/g++-13", "-x", "c++", code_path, "-o", compiled_executable_path] + shlex.split(cflags)
 
     # print(f"### cmd compilation command: {cmd}")
 

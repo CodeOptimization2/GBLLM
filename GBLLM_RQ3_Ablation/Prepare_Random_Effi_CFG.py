@@ -26,8 +26,7 @@ def parse_args():
     parser.add_argument("--output-path", required=True, help="Output CSV path.")
     parser.add_argument(
         "--effi-cfg-path",
-        default=str(Path(__file__).parent / "data" / "Random_Effi_CFG.txt"),
-        help="Text file containing the five Effi-CFG candidates.",
+        help="Override the five graphs selected by the dataset filename (PIE_Cpp or Python).",
     )
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--column-name", default="Random_Effi_CFG")
@@ -38,7 +37,9 @@ def main():
     args = parse_args()
     input_path = Path(args.dataset_path).expanduser()
     output_path = Path(args.output_path).expanduser()
-    candidates = load_effi_cfg_candidates(Path(args.effi_cfg_path).expanduser())
+    filename = "Random_Effi_CFG_Cpp.txt" if input_path.name.startswith("PIE_Cpp_") else "Random_Effi_CFG.txt"
+    cfg_path = Path(args.effi_cfg_path).expanduser() if args.effi_cfg_path else Path(__file__).parent / "data" / filename
+    candidates = load_effi_cfg_candidates(cfg_path)
     dataframe = pd.read_csv(input_path)
     random_generator = random.Random(args.seed)
     indexed_candidates = list(enumerate(candidates))

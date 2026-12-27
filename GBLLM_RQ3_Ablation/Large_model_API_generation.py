@@ -2,6 +2,7 @@
 # print(f"### :\n{}")
 # #####################################################################################################################🔖💡✅🟨✓✗
 
+import ast
 import os
 import random
 os.environ["CUDA_VISIBLE_DEVICES"] = "0"  
@@ -105,11 +106,12 @@ def set_extra_parameters(args):
 
     # -----------------------------------------------------------------------------------------
     """ First enter ablation determination """
-    if ("_Ablation_Replace_CFG_" in args.prompt_template_name) and ('PIE_Py' in args.baseline_df_path):
+    input_name = os.path.basename(args.baseline_df_path)
+    if ("_Ablation_Replace_CFG_" in args.prompt_template_name) and ('PIE_Py' in input_name):
         args.cfg_column_name = "Full__Refer_Fast_CFG_1144"
     elif ("_Ablation_Replace_CFG_" in args.prompt_template_name):
         args.cfg_column_name = "Match_Full_Fast_CFG"
-    elif ('PIE_' in args.baseline_df_path) and ('PIE_Py' in args.baseline_df_path):
+    elif ('PIE_' in input_name) and ('PIE_Py' in input_name):
         args.cfg_column_name = "Refer_Fast_CFG_1144"
     else:
         args.cfg_column_name = "Match_Fast_CFG"
@@ -171,7 +173,7 @@ def set_extra_parameters(args):
     """ Select Model Based on Global Core Number """
     # CodeLlama     # Server
     if 100 <= core_index < 110:
-        args.model_name = './CodeLlama-13b-Instruct-hf'
+        args.model_name = os.environ.get("CODELLAMA_13B_MODEL", "codellama/CodeLlama-13b-Instruct-hf")
         args.start_point = (core_index-100) * 360
         args.end_point = args.start_point + 360
         if args.end_point > 599:
@@ -182,7 +184,7 @@ def set_extra_parameters(args):
     
     # CodeLlama-34b-Instruct-hf
     elif 110 <= core_index < 120:
-        args.model_name = './CodeLlama-34b-Instruct-hf'
+        args.model_name = os.environ.get("CODELLAMA_34B_MODEL", "CodeGeneration2/CodeLlama-34b-Instruct-hf")
         args.start_point = (core_index-110) * 180
         args.end_point = args.start_point + 180
         if args.end_point > 599:
@@ -243,14 +245,25 @@ def set_extra_parameters(args):
         if core_index == 529:
             args.start_point = 0
             args.end_point = 'End'
+
+    # DeepSeek-V3.2 (official API identifier: deepseek-chat)
+    elif 530 <= core_index < 540:
+        args.model_name = 'deepseek-chat'
+        args.start_point = (core_index-530) * 200
+        args.end_point = args.start_point + 200
+        if args.end_point > 950:
+            args.end_point = 'End'
+        if core_index == 539:
+            args.start_point = 0
+            args.end_point = 'End'
     
 
     
     # =================================================================================================
     """ Modify Save Path Based on Model """
-    if ("CodeLlama" in args.model_name) and ("13b" in args.model_name):
+    if 100 <= core_index < 110:
         args.generated_df_path = f"{args.generated_df_path}_CodeLlama13B"
-    elif ("CodeLlama" in args.model_name) and ("34b" in args.model_name):
+    elif 110 <= core_index < 120:
         args.generated_df_path = f"{args.generated_df_path}_CodeLlama34B"
 
     elif ("gemini" in args.model_name) or ("Gemini" in args.model_name):
@@ -265,6 +278,8 @@ def set_extra_parameters(args):
         args.generated_df_path = f"{args.generated_df_path}_DeepSeekV32"
     elif args.model_name == "deepseek-flash":
         args.generated_df_path = f"{args.generated_df_path}_DeepSeekV41Flash"
+    elif args.model_name == "deepseek-chat":
+        args.generated_df_path = f"{args.generated_df_path}_DeepSeekV32Official"
 
     
     
@@ -272,11 +287,11 @@ def set_extra_parameters(args):
     """ # Dynamically construct module path, import module """
     module = importlib.import_module(f"Prompt.{args.prompt_template_name}")
     Prompt_Dict = getattr(module, 'Prompt_Dict')  # Get Prompt Dictionary from module
-    if ('_Py' in args.baseline_df_path) and ('_Cpp' not in args.baseline_df_path):
+    if '_Py' in input_name or input_name.startswith('PPIE_'):
         args.input_role_play = Prompt_Dict['Role_Play_Python']
         args.input_operation_command = Prompt_Dict['Operation_Command_Python']
         args.input_io_format = Prompt_Dict['IO_Format']
-    elif ('_Cpp' in args.baseline_df_path) and ('_Py' not in args.baseline_df_path):
+    elif '_Cpp' in input_name:
         args.input_role_play = Prompt_Dict['Role_Play_Cpp']
         args.input_operation_command = Prompt_Dict['Operation_Command_Cpp']
         args.input_io_format = Prompt_Dict['IO_Format']
@@ -557,7 +572,7 @@ def process_imported_data_func(multiprocess_dict_list):
 
         # ----------------------------------------------------------------------------------------------------------------------------------------------------------------
         if ('Use_IO' in args.prompt_template_name) or ('Add_Public_IO' in args.prompt_template_name) or ('Add_Merged_IO' in args.prompt_template_name):
-            io_test_dict = eval(io_unit_test_dict_list[PIE_index])
+            io_test_dict = ast.literal_eval(io_unit_test_dict_list[PIE_index])
             io_input_list = io_test_dict['inputs']
             io_output_list = io_test_dict['outputs']
 
@@ -573,7 +588,7 @@ def process_imported_data_func(multiprocess_dict_list):
             if 'Generate_NL' in args.prompt_template_name:
                 input_problem_str = input_problem_str.replace("### Please follow the above instructions", f"{io_test_str}### Please follow the above instructions")
             # Generate Code
-            elif ('Generate_Code' in args.prompt_template_name) and ('Use_Slow_Mid_Fast' in args.prompt_template_name):
+            elif 'Generate_Code' in args.prompt_template_name and '### Test Case:' in input_problem_str:
                 input_problem_str = input_problem_str.replace("### Test Case:", f"### Test Case:\n{io_test_str}")
             # Generate Code
             elif ('Generate_Code' in args.prompt_template_name):
@@ -600,7 +615,7 @@ def use_api_generate_data_func(args, input_problem_str, index_str, key_index, re
     assert args.batch_size == 1 or repeat_count == 0
 
     # ------------------------------------------------------------------------------------------------------------
-    if args.model_name == "CodeGeneration2/CodeLlama-34b-Instruct-hf":
+    if 100 <= args.core_index < 120:
         model_response_text_list = CodeLlama_Deepinfra_Function(key_index=key_index, 
                                                 model_name=args.model_name,   
                                                 input_role_play=args.input_role_play, 
@@ -647,7 +662,7 @@ def use_api_generate_data_func(args, input_problem_str, index_str, key_index, re
 
     
     # -------------------------------------------------------------------------------------------------------------
-    elif args.model_name in ["DeepSeek-V3.2-Exp", "deepseek-flash"]:
+    elif args.model_name in ["DeepSeek-V3.2-Exp", "deepseek-flash", "deepseek-chat"]:
         model_response_text_list, model_return_dict, chain_of_thought_text, avg_log_probs = DeepSeek_Function( platform = "DeepSeek_Official",                
                                                                                                         key_index = key_index, 
                                                                                                         model_name = args.model_name,    
@@ -686,9 +701,7 @@ def save_to_text_file_func(args, index_str, repeat_count, model_response_text_li
 
 # #####################################################################################################################🔖💡✅🟨
 def merge_generated_data_to_df_func(args):
-    original_baseline_df_name = args.baseline_df_path.split('\\')[-1].split('/')[-1]
-    df_new_name = args.generated_df_path.split('\\')[-1].split('/')[-1]
-    save_table_path = args.baseline_df_path.replace(original_baseline_df_name, f"{df_new_name}.csv")
+    save_table_path = f"{args.generated_df_path}.csv"
 
     if "Generate_NL" in args.prompt_template_name:
         merge_generated_io_descriptions_func(args.baseline_df_path, args.generated_df_path, save_table_path, args.save_column_prefix)

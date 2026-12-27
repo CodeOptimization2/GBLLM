@@ -6,6 +6,9 @@ import sys
 import re
 import os
 import argparse
+import hashlib
+import json
+import math
 from pathlib import Path
 from tqdm import tqdm
 import io
@@ -37,10 +40,43 @@ COLUMN_PREFIX = ""
 
 
 # --------------------------------------
-STANDARD_CORRECT_IO_THRESHOLD = 0.999
-PREDICTED_CORRECT_IO_THRESHOLD = 0.999
+STANDARD_CORRECT_IO_THRESHOLD = 1.0
+PREDICTED_CORRECT_IO_THRESHOLD = 1.0
+INVALID_TIME = 1234567890 - 1
+
+# Version 5 defaults (switch back via --selection-strategy original --no-early-stop)
+SELECTION_STRATEGY = "nested_dual_cot"
+EARLY_STOP = True
+LANGUAGE = "auto"
 
 SLOW_CODE_NAME = "input"
+
+
+def _detect_language(dataset_path, explicit_language="auto"):
+    if explicit_language in ("python", "cpp"):
+        return explicit_language
+    name = str(dataset_path).lower()
+    if "cpp" in name or "c++" in name:
+        return "cpp"
+    return "python"
+
+
+def _parse_round_number(column_prefix):
+    if "_Round" in column_prefix:
+        return int(column_prefix.split("_Round")[1].split("_G5")[0].split("_")[0])
+    match = re.search(r"epoch(\d+)", column_prefix)
+    if match:
+        return int(match.group(1))
+    raise ValueError(f"Could not parse round number from column prefix: {column_prefix}")
+
+
+def _is_multi_round_prefix(column_prefix):
+    return (
+        ("Cot_NL_CFG_SlowMidFast" in column_prefix)
+        or ("Ablation" in column_prefix)
+        or bool(re.fullmatch(r"ablation_.+_epoch\d+(?:_G\d+)?", column_prefix))
+        or bool(re.fullmatch(r"epoch\d+(?:_G\d+)?", column_prefix))
+    )
 
 
 
@@ -68,15 +104,21 @@ def main(mode = 0):
                 speedup_ratio_list.append("")
         
         # ------------------------------------------------------------------------------
-        if ("Cot_NL_CFG_SlowMidFast" in COLUMN_PREFIX) or ("Ablation" in COLUMN_PREFIX):
-            round_num = int(COLUMN_PREFIX.split("_Round")[1].split("_G5")[0])
+        if _is_multi_round_prefix(COLUMN_PREFIX):
+            round_num = _parse_round_number(COLUMN_PREFIX)
             correct_ratio_list.append("")
             optimization_ratio_list.append("")
             speedup_ratio_list.append("")
-            if ("Ablation" in COLUMN_PREFIX):
+            if ("Ablation" in COLUMN_PREFIX) and len(HISTORY_EDIT_COLUMN_PREFIXES) < round_num + 1:
                 base_prefix = re.sub(r'_Round\d+_G5$', '', COLUMN_PREFIX)
                 HISTORY_EDIT_COLUMN_PREFIXES[:] = ['SBLLM_cot_G5'] + [
                     f'{base_prefix}_Round{current_round}_G5'
+                    for current_round in range(1, round_num + 1)
+                ]
+            elif re.fullmatch(r"ablation_.+_epoch\d+(?:_G\d+)?", COLUMN_PREFIX) and len(HISTORY_EDIT_COLUMN_PREFIXES) < round_num + 1:
+                base_prefix = re.sub(r'_epoch\d+(?:_G\d+)?$', '', COLUMN_PREFIX)
+                HISTORY_EDIT_COLUMN_PREFIXES[:] = ['cot'] + [
+                    f'{base_prefix}_epoch{current_round}'
                     for current_round in range(1, round_num + 1)
                 ]
             for submission_count in [1, 3, 5]:
@@ -297,34 +339,55 @@ def statistics_history_edit_library_generate_n_top_k_func(submission_count, roun
     4 double lists. First, I use the public IO pass rate greater than 0.99, then I select the index with the minimum public IO execution time,
     and then collect the private IO pass rate and execution time at the corresponding index:
     """
-    # Read CSV file  
+    # Read CSV file
     df = pd.read_csv(f'{DATASET_PATH}')
-    generation_count = (round_num+1) * 5
+    use_nested_v5 = (SELECTION_STRATEGY == "nested_dual_cot")
+    generation_count = (round_num + 1) * 5
     used_code_count_n = 5
     public_io_pass_double_list = []
     public_io_time_double_list = []
     private_io_pass_double_list = []
     private_io_time_double_list = []
+    candidate_code_columns = []
     for code_idx in range(5):
-        public_io_pass_double_list.append(df[f'{HISTORY_EDIT_COLUMN_PREFIXES[0]}__Predict_Fast_code_{code_idx+1}__Public_IO_pass_rate_(%)'].tolist())
-        public_io_time_double_list.append(df[f'{HISTORY_EDIT_COLUMN_PREFIXES[0]}__Predict_Fast_code_{code_idx+1}__Public_time(ms)'].tolist())
-        private_io_pass_double_list.append(df[f'{HISTORY_EDIT_COLUMN_PREFIXES[0]}__Predict_Fast_code_{code_idx+1}__IO_pass_rate_(%)'].tolist())
-        private_io_time_double_list.append(df[f'{HISTORY_EDIT_COLUMN_PREFIXES[0]}__Predict_Fast_code_{code_idx+1}__time(ms)'].tolist())
+        base = f'{HISTORY_EDIT_COLUMN_PREFIXES[0]}__Predict_Fast_code_{code_idx+1}'
+        candidate_code_columns.append(base)
+        public_io_pass_double_list.append(df[f'{base}__Public_IO_pass_rate_(%)'].tolist())
+        public_io_time_double_list.append(df[f'{base}__Public_time(ms)'].tolist())
+        private_io_pass_double_list.append(df[f'{base}__IO_pass_rate_(%)'].tolist())
+        private_io_time_double_list.append(df[f'{base}__time(ms)'].tolist())
     for current_round in range(1, round_num+1):
-        if current_round == round_num:
+        # Version 5 (Sec. 6.7): keep all 5 candidates in the final round (15 if early-stopped after R2, 20 if R3 completes).
+        if current_round == round_num and not use_nested_v5:
             used_code_count_n = submission_count
             generation_count = generation_count - (5 - submission_count)
         for code_idx in range(used_code_count_n):
-            public_io_pass_double_list.append(df[f'{HISTORY_EDIT_COLUMN_PREFIXES[current_round]}__Predict_Fast_code_{code_idx+1}__Public_IO_pass_rate_(%)'].tolist())
-            public_io_time_double_list.append(df[f'{HISTORY_EDIT_COLUMN_PREFIXES[current_round]}__Predict_Fast_code_{code_idx+1}__Public_time(ms)'].tolist())
-            private_io_pass_double_list.append(df[f'{HISTORY_EDIT_COLUMN_PREFIXES[current_round]}__Predict_Fast_code_{code_idx+1}__IO_pass_rate_(%)'].tolist())
-            private_io_time_double_list.append(df[f'{HISTORY_EDIT_COLUMN_PREFIXES[current_round]}__Predict_Fast_code_{code_idx+1}__time(ms)'].tolist())
+            base = f'{HISTORY_EDIT_COLUMN_PREFIXES[current_round]}__Predict_Fast_code_{code_idx+1}'
+            candidate_code_columns.append(base)
+            public_io_pass_double_list.append(df[f'{base}__Public_IO_pass_rate_(%)'].tolist())
+            public_io_time_double_list.append(df[f'{base}__Public_time(ms)'].tolist())
+            private_io_pass_double_list.append(df[f'{base}__IO_pass_rate_(%)'].tolist())
+            private_io_time_double_list.append(df[f'{base}__time(ms)'].tolist())
 
-    assert type(public_io_pass_double_list[0][0]) == type(public_io_time_double_list[0][0]) == type(private_io_pass_double_list[0][0]) == type(private_io_time_double_list[0][0]) == float, "### Not float type! "
     assert len(public_io_pass_double_list) == len(public_io_time_double_list) == len(private_io_pass_double_list) == len(private_io_time_double_list) == generation_count, "### Length mismatch! "
 
     # -----------------------------------------------------------------------------------------------------------------------------------------------------------
-    if submission_count == 1:
+    early_stop_count = 0
+    if use_nested_v5:
+        language = _detect_language(DATASET_PATH, LANGUAGE)
+        selected_extreme_io_pass_rate_list, selected_min_execution_time_list, early_stop_count = evaluate_nested_dual_cot_func(
+            df,
+            candidate_code_columns,
+            public_io_pass_double_list,
+            public_io_time_double_list,
+            private_io_pass_double_list,
+            private_io_time_double_list,
+            submission_count=submission_count,
+            language=language,
+            early_stop=EARLY_STOP,
+            round_num=round_num,
+        )
+    elif submission_count == 1:
         selected_extreme_io_pass_rate_list, selected_min_execution_time_list = use_public_io_evaluate_top_submit_1_func(generation_count, public_io_pass_double_list, public_io_time_double_list, private_io_pass_double_list, private_io_time_double_list)
     elif (submission_count == 3):
         selected_extreme_io_pass_rate_list, selected_min_execution_time_list = use_public_io_evaluate_top_5_select_3_func(public_io_pass_double_list, public_io_time_double_list, private_io_pass_double_list, private_io_time_double_list, generation_count=generation_count, submission_count=submission_count)
@@ -344,9 +407,10 @@ def statistics_history_edit_library_generate_n_top_k_func(submission_count, roun
 
     # --------------------------------------------------------------------------------------------------------------------------------
     average_io_accuracy = average_io_accuracy_func(selected_extreme_io_pass_rate_list)
-    print(f"\n### {COLUMN_PREFIX}, 5 @ {submission_count}, Average IO Pass Rate: {average_io_accuracy}")
+    pool_label = f"{generation_count} (early_stop={EARLY_STOP}, stopped={early_stop_count}/{len(df)})" if use_nested_v5 else "5"
+    print(f"\n### {COLUMN_PREFIX}, {pool_label} @ {submission_count}, Average IO Pass Rate: {average_io_accuracy}")
 
-    print(f"### Original Slow Code Time List, {COLUMN_PREFIX}_list, 5 @ {submission_count}:")
+    print(f"### Original Slow Code Time List, {COLUMN_PREFIX}_list, {generation_count} @ {submission_count}:")
     optimization_ratio, speedup_ratio = output_optimization_metrics(original_slow_code_io_list, selected_extreme_io_pass_rate_list, original_slow_code_time_list, selected_min_execution_time_list)
 
     # -------------------------------------------------------------------------
@@ -413,6 +477,303 @@ def statistics_repo_level_history_edit_library_generate_n_top_k_func(submission_
     return average_io_accuracy, optimization_ratio, speedup_ratio
 
 
+
+
+# #####################################################################################################################🔖💡✅🟨
+def lexical_dedup_key(code, language="python"):
+    """Lexical code signature for Top-3/Top-5 deduplication (Paper v5 Sec. 6.7).
+
+    Ignores comments and irrelevant whitespace while preserving string contents,
+    token boundaries, Python semantic indentation/newlines, and C++ preprocessor
+    line boundaries. Falls back to exact-text hash when tokenization fails.
+    """
+    if not isinstance(code, str):
+        code = ""
+    try:
+        tokens = []
+        if language == "python":
+            ignored = {tokenize.ENCODING, tokenize.COMMENT, tokenize.NL, tokenize.ENDMARKER}
+            for tok in tokenize.generate_tokens(io.StringIO(code).readline):
+                if tok.type in ignored:
+                    continue
+                if tok.type in {tokenize.INDENT, tokenize.DEDENT, tokenize.NEWLINE}:
+                    tokens.append((tok.type, ""))
+                else:
+                    tokens.append((tok.type, tok.string))
+        else:
+            pos = 0
+            line_start = True
+            directive = False
+            while pos < len(code):
+                if code.startswith("\\\n", pos):
+                    pos += 2
+                    continue
+                if code[pos].isspace():
+                    if code[pos] == "\n":
+                        if directive:
+                            tokens.append(("directive_end", ""))
+                        line_start, directive = True, False
+                    pos += 1
+                    continue
+                if code.startswith("//", pos):
+                    end = code.find("\n", pos + 2)
+                    pos = len(code) if end < 0 else end
+                    continue
+                if code.startswith("/*", pos):
+                    end = code.find("*/", pos + 2)
+                    if end < 0 or (directive and "\n" in code[pos:end + 2]):
+                        raise ValueError("Unterminated or multiline-directive block comment")
+                    pos = end + 2
+                    continue
+                raw = re.match(r'(?:u8|u|U|L)?R"([^ ()\\\t\r\n]{0,16})\(', code[pos:])
+                if raw:
+                    end = code.find(")" + raw.group(1) + '"', pos + raw.end())
+                    if end < 0:
+                        raise ValueError("Unterminated raw string literal")
+                    end += len(raw.group(1)) + 2
+                    tokens.append(("literal", code[pos:end]))
+                    pos, line_start = end, False
+                    continue
+                lit = re.match(r'''(?:u8|u|U|L)?(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')''', code[pos:], re.S)
+                if lit:
+                    tokens.append(("literal", lit.group(0)))
+                    pos, line_start = pos + lit.end(), False
+                    continue
+                word = re.match(r"[A-Za-z_$][\w$]*|(?:\d|\.\d)(?:[eEpP][+-]|[0-9A-Za-z_'.])*", code[pos:])
+                if word:
+                    tokens.append(("word", word.group(0)))
+                    pos, line_start = pos + word.end(), False
+                    continue
+                op = re.match(
+                    r"<=>|>>=|<<=|->\*|\.\.\.|::|->|\+\+|--|<<|>>|<=|>=|==|!=|&&|\|\||\+=|-=|\*=|/=|%=|&=|\|=|\^=|##|\.\*|.",
+                    code[pos:],
+                ).group(0)
+                if op == "#" and line_start:
+                    directive = True
+                    define = re.match(r"#[ \t]*define[ \t]+[A-Za-z_]\w*([ \t]*)\(", code[pos:])
+                    if define:
+                        tokens.append(("define_kind", "function" if not define.group(1) else "object"))
+                tokens.append(("punct", op))
+                pos, line_start = pos + len(op), False
+        normalized = json.dumps(tokens, ensure_ascii=False)
+        return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+    except (tokenize.TokenError, IndentationError, SyntaxError, ValueError):
+        return "raw:" + hashlib.sha256(code.encode("utf-8")).hexdigest()
+
+
+def early_stop_pool_size(public_io_row, public_time_row, round_num, candidates_per_round=5, failed_time=INVALID_TIME):
+    """Apply Paper v5 Sec. 4.5 early stopping to one task's cumulative candidate pool.
+
+    For each guided round (1..round_num), compute the shortest runtime among its
+    new candidates passing all public tests (pass rate >= 1.0); infinity if none pass.
+    If a preceding guided round exists and the current round's best runtime is strictly
+    longer than the preceding round's, stop after the current round. Ties do not stop.
+    Returns (pool_size, early_stopped).
+    """
+    full_size = (round_num + 1) * candidates_per_round
+    if round_num < 2:
+        return full_size, False
+
+    def _round_best(r):
+        start = r * candidates_per_round
+        end = start + candidates_per_round
+        best = math.inf
+        for j in range(start, min(end, len(public_io_row))):
+            p_io = public_io_row[j]
+            p_time = public_time_row[j]
+            if (
+                p_io is not None
+                and p_time is not None
+                and math.isfinite(p_io)
+                and math.isfinite(p_time)
+                and p_io >= STANDARD_CORRECT_IO_THRESHOLD
+                and 0 < p_time < failed_time
+            ):
+                if p_time < best:
+                    best = p_time
+        return best
+
+    prev_best = _round_best(1)
+    for r in range(2, round_num + 1):
+        curr_best = _round_best(r)
+        if curr_best > prev_best:
+            return (r + 1) * candidates_per_round, (r < round_num)
+        prev_best = curr_best
+    return full_size, False
+
+
+def _eligible_public_indices(public_io_row, public_time_row, threshold=PREDICTED_CORRECT_IO_THRESHOLD):
+    """Filter eligible public-test indices with legacy 1.0 -> 0.05 fallback."""
+    eligible = [
+        i for i, p in enumerate(public_io_row)
+        if p is not None and math.isfinite(p) and p >= threshold
+    ]
+    if not eligible:
+        eligible = [
+            i for i, p in enumerate(public_io_row)
+            if p is not None and math.isfinite(p) and p >= 0.05
+        ]
+    return sorted(
+        eligible,
+        key=lambda i: public_time_row[i] if (public_time_row[i] is not None and math.isfinite(public_time_row[i])) else math.inf,
+    )
+
+
+def select_nested_dual_cot_sets(public_io_row, public_time_row, code_keys, candidates_per_round=5):
+    """Nested Top-1/Top-3/Top-5 public-test selection (Paper v5 Sec. 6.7).
+
+    - Top-1: fastest eligible candidate (no COT-retention or round-coverage constraint).
+    - Top-3: retain 1 fastest public-passing initial COT candidate, then cover distinct
+             unrepresented rounds, then fill by global public-runtime order.
+    - Top-5: retain the actual Top-3 set unchanged (Top-3 <= Top-5), preferentially add
+             a 2nd distinct public-passing initial COT candidate, then cover remaining
+             unrepresented rounds, then fill by global public-runtime order.
+    Uses only public-test outcomes and lexical code signatures.
+    """
+    ordered = _eligible_public_indices(public_io_row, public_time_row, PREDICTED_CORRECT_IO_THRESHOLD)
+    if not ordered:
+        return {1: [0], 3: [0], 5: [0]}
+
+    top1 = ordered[:1]
+
+    unique_ordered = []
+    seen_all = set()
+    for i in ordered:
+        if code_keys[i] not in seen_all:
+            unique_ordered.append(i)
+            seen_all.add(code_keys[i])
+
+    cot_passing = []
+    seen_cot = set()
+    for i in ordered:
+        if (
+            i < candidates_per_round
+            and public_io_row[i] is not None
+            and math.isfinite(public_io_row[i])
+            and public_io_row[i] >= PREDICTED_CORRECT_IO_THRESHOLD
+            and code_keys[i] not in seen_cot
+        ):
+            cot_passing.append(i)
+            seen_cot.add(code_keys[i])
+
+    # Top-3: 1 COT anchor (or fastest deduplicated candidate if none passes) + round coverage + fill
+    top3 = cot_passing[:1] or unique_ordered[:1]
+    seen3 = {code_keys[i] for i in top3}
+    while len(top3) < 3:
+        covered_rounds = {i // candidates_per_round for i in top3}
+        available = [
+            i for i in unique_ordered
+            if (i // candidates_per_round) not in covered_rounds and code_keys[i] not in seen3
+        ]
+        if not available:
+            break
+        top3.append(available[0])
+        seen3.add(code_keys[available[0]])
+    for i in unique_ordered:
+        if len(top3) >= 3:
+            break
+        if code_keys[i] not in seen3:
+            top3.append(i)
+            seen3.add(code_keys[i])
+
+    # Top-5: preserve actual Top-3 unchanged, then add 2nd distinct COT, unrepresented rounds, then fill
+    top5 = list(top3)
+    seen5 = {code_keys[i] for i in top5}
+
+    def _add_to_top5(idx):
+        if len(top5) < 5 and code_keys[idx] not in seen5:
+            top5.append(idx)
+            seen5.add(code_keys[idx])
+
+    for i in ordered:
+        if sum(idx < candidates_per_round for idx in top5) >= 2:
+            break
+        if (
+            i < candidates_per_round
+            and public_io_row[i] is not None
+            and math.isfinite(public_io_row[i])
+            and public_io_row[i] >= PREDICTED_CORRECT_IO_THRESHOLD
+        ):
+            _add_to_top5(i)
+
+    while len(top5) < 5:
+        covered_rounds = {i // candidates_per_round for i in top5}
+        available = [
+            i for i in ordered
+            if (i // candidates_per_round) not in covered_rounds and code_keys[i] not in seen5
+        ]
+        if not available:
+            break
+        _add_to_top5(available[0])
+
+    for i in ordered:
+        _add_to_top5(i)
+
+    assert set(top3).issubset(set(top5)), "Top-3 must be a subset of Top-5."
+    return {1: top1, 3: top3, 5: top5}
+
+
+def evaluate_nested_dual_cot_func(
+    df,
+    candidate_code_columns,
+    public_io_pass_double_list,
+    public_io_time_double_list,
+    private_io_pass_double_list,
+    private_io_time_double_list,
+    submission_count,
+    language="python",
+    early_stop=True,
+    round_num=3,
+):
+    """Apply optional early stopping + nested public-test selection, then evaluate on private tests."""
+    code_double_list = [df[col].tolist() for col in candidate_code_columns]
+    dedup_cache = {}
+
+    def _cached_key(code):
+        raw = code if isinstance(code, str) else ""
+        if raw not in dedup_cache:
+            dedup_cache[raw] = lexical_dedup_key(raw, language)
+        return dedup_cache[raw]
+
+    selected_io_list = []
+    selected_time_list = []
+    early_stop_count = 0
+    num_tasks = len(df)
+
+    for row_idx in range(num_tasks):
+        pub_io_full = [lst[row_idx] for lst in public_io_pass_double_list]
+        pub_time_full = [lst[row_idx] for lst in public_io_time_double_list]
+        if early_stop:
+            pool_size, stopped = early_stop_pool_size(pub_io_full, pub_time_full, round_num)
+            early_stop_count += int(stopped)
+        else:
+            pool_size = len(pub_io_full)
+
+        pub_io = pub_io_full[:pool_size]
+        pub_time = pub_time_full[:pool_size]
+        code_keys = [_cached_key(code_double_list[c][row_idx]) for c in range(pool_size)]
+
+        submission_sets = select_nested_dual_cot_sets(pub_io, pub_time, code_keys)
+        submitted = submission_sets[submission_count]
+
+        # Private tests evaluate only the fixed submission set (never guide selection).
+        private_candidates = []
+        for threshold in (PREDICTED_CORRECT_IO_THRESHOLD, 0.05, 0.0001):
+            private_candidates = [
+                idx for idx in submitted
+                if private_io_pass_double_list[idx][row_idx] >= threshold
+            ]
+            if private_candidates:
+                break
+        if not private_candidates:
+            selected_io_list.append(0.0)
+            selected_time_list.append(INVALID_TIME)
+            continue
+        chosen = min(private_candidates, key=lambda idx: private_io_time_double_list[idx][row_idx])
+        selected_io_list.append(private_io_pass_double_list[chosen][row_idx])
+        selected_time_list.append(private_io_time_double_list[chosen][row_idx])
+
+    return selected_io_list, selected_time_list, early_stop_count
 
 
 # #####################################################################################################################🔖💡✅🟨
@@ -515,7 +876,7 @@ def use_public_io_evaluate_top_5_select_3_func(public_io_pass_double_list, publi
             # Based on the selected top three indices, extract the corresponding private IO pass rate and execution time
             extreme_index = min(private_io_candidate_indices_list, key=lambda n: private_io_time_double_list[n][pie_index])
         else:
-            extreme_index = 0 
+            extreme_index = min_time_top_three_indices[0]
 
 
         # Extract the corresponding IO pass rate and execution time based on the selected index
@@ -585,17 +946,17 @@ def output_optimization_metrics(slow_io_list, fast_io_list, slow_time_list, fast
     
 
     for i in tqdm(range(len(slow_time_list))):  # Iterate through each row
-        if slow_io_list[i] <= STANDARD_CORRECT_IO_THRESHOLD:
-            print(f"### Error: slow_io_list[i] <= STANDARD_CORRECT_IO_THRESHOLD")
+        if slow_io_list[i] < STANDARD_CORRECT_IO_THRESHOLD:
+            print(f"### Error: slow_io_list[i] < STANDARD_CORRECT_IO_THRESHOLD")
             pass
         elif slow_time_list[i] > 12345678:
-            print(f"### Error: slow_io_list[i] <= STANDARD_CORRECT_IO_THRESHOLD")
+            print(f"### Error: slow_time_list[i] > 12345678")
             pass
         elif fast_io_list[i] == 0:
             error_dict["No IO Passed"] += 1 
             time_optimization_rate_list.append(0)
             speedup_ratio_list.append(1)
-        elif fast_io_list[i] <= PREDICTED_CORRECT_IO_THRESHOLD:
+        elif fast_io_list[i] < PREDICTED_CORRECT_IO_THRESHOLD:
             error_dict["Partial IO Passed"] += 1 
             time_optimization_rate_list.append(0)
             speedup_ratio_list.append(1)
@@ -791,7 +1152,7 @@ def use_public_and_generated_io_evaluate_top_5_select_3_func(public_io_pass_doub
             # Based on the selected top three indices, extract the corresponding private IO pass rate and execution time
             extreme_index = min(private_io_candidate_indices_list, key=lambda n: private_io_time_double_list[n][pie_index])
         else:
-            extreme_index = 0 
+            extreme_index = min_time_top_three_indices[0]
 
         # Extract the corresponding IO pass rate and execution time based on the selected index
         selected_extreme_io_pass_rate_list.append(private_io_pass_double_list[extreme_index][pie_index])
@@ -911,7 +1272,7 @@ def use_max_probability_evaluate_top_5_select_3_func(private_io_pass_rate_double
             private_io_sorted_candidate_indices     = sorted(private_io_candidate_indices_list, key=lambda idx: private_io_execution_time_double_list[idx][problem_index])
             extreme_index   = private_io_sorted_candidate_indices[0]
         else:
-            extreme_index = 0 
+            extreme_index = max_avg_log_prob_top_three_indices[0]
 
 
         # Extract the corresponding IO pass rate and execution time based on the selected index
@@ -952,6 +1313,28 @@ def parse_args():
         "--output-path",
         help="Optional text file for the tab-separated metric summary.",
     )
+    parser.add_argument(
+        "--selection-strategy",
+        choices=["nested_dual_cot", "original"],
+        default="nested_dual_cot",
+        help="Candidate selection protocol (default: nested_dual_cot, Paper v5 Sec. 6.7).",
+    )
+    parser.add_argument(
+        "--early-stop",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Enable Paper v5 Sec. 4.5 early stopping on the cumulative pool (default: True; use --no-early-stop to disable).",
+    )
+    parser.add_argument(
+        "--language",
+        choices=["auto", "python", "cpp"],
+        default="auto",
+        help="Source language for lexical deduplication (default: auto).",
+    )
+    parser.add_argument(
+        "--history-column-prefixes",
+        help="Comma-separated candidate prefixes starting with COT (e.g., cot,epoch1,epoch2,epoch3).",
+    )
     return parser.parse_args()
 
 
@@ -964,4 +1347,14 @@ if __name__ == '__main__':
     DATASET_PATH = str(dataset_path)
     COLUMN_PREFIX = args.column_prefix
     OUTPUT_PATH = args.output_path
+    SELECTION_STRATEGY = args.selection_strategy
+    EARLY_STOP = args.early_stop
+    LANGUAGE = args.language
+    if args.history_column_prefixes:
+        HISTORY_EDIT_COLUMN_PREFIXES[:] = [
+            p.strip() for p in args.history_column_prefixes.split(",") if p.strip()
+        ]
+    elif re.fullmatch(r"epoch\d+(?:_G\d+)?", COLUMN_PREFIX):
+        r_num = _parse_round_number(COLUMN_PREFIX)
+        HISTORY_EDIT_COLUMN_PREFIXES[:] = ["cot"] + [f"epoch{i}" for i in range(1, r_num + 1)]
     main(args.mode)
